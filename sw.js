@@ -4,7 +4,7 @@
 //
 // Bump CACHE_NAME whenever index.html changes so returning users pick up the
 // new version instead of a stale cached copy.
-const CACHE_NAME = 'ghar-khata-2026-12-26-trial4';
+const CACHE_NAME = 'ghar-khata-2026-12-26-trial5';
 const APP_SHELL = [
   './index.html',
   './manifest.json',
