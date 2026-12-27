@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Add bill dates to Calendar</title>
+<!-- Ghar Khata helper: iPhone offers "Add to Calendar" only in Safari, not in a Home Screen app.
+     The utility's name and dates arrive after the # of the link, which is never sent to the server.
+     Nothing is stored here. Keep the events identical to gharUtilityCalendarText() in the app. -->
+<style>
+  body{ margin:0; background:#F3ECDD; color:#2E3D46; font:16px/1.45 Inter,system-ui,-apple-system,sans-serif; }
+  header{ background:linear-gradient(#4E7690,#345465); color:#FAF5EA; padding:calc(18px + env(safe-area-inset-top)) 20px 16px; font-weight:700; font-size:20px; }
+  main{ max-width:480px; margin:0 auto; padding:18px 16px 40px; }
+  .card{ background:#FAF5EA; border:1px solid #E2D6C0; border-radius:10px; padding:16px; margin-bottom:14px; }
+  h1{ font-size:18px; margin:0 0 4px; overflow-wrap:anywhere; } p{ margin:0 0 10px; } .soft{ color:#66767E; font-size:14px; }
+  ul{ margin:8px 0 14px; padding-left:20px; font-size:14px; max-height:240px; overflow:auto; }
+  button{ width:100%; padding:14px; border:0; border-radius:8px; background:#2E3D46; color:#fff; font:600 17px Inter,system-ui,sans-serif; }
+</style>
+</head>
+<body>
+<header>Ghar Khata</header>
+<main>
+  <div class="card" id="ok" hidden>
+    <h1 id="title"></h1>
+    <p class="soft" id="count"></p>
+    <ul id="list"></ul>
+    <button type="button" id="add">Add to Calendar</button>
+    <p class="soft" style="margin:12px 0 0">Then tap <b>Add All</b>. Alerts come at 9 am: on the billing date, and 7, 3 and 1 days before the due date and on the day.</p>
+  </div>
+  <div class="card" id="bad" hidden><h1>No dates here</h1><p>Open Ghar Khata from its icon, go to the utility and tap "Add dates to phone calendar".</p></div>
+  <div class="card soft" id="back">When you're done, close this page and go back to Ghar Khata from its icon. Your entries are there, not in Safari.</div>
+</main>
+<script>
+(function(){
+  var q = new URLSearchParams(location.hash.slice(1)), name = (q.get('n') || '').slice(0, 60), id = (q.get('i') || '').replace(/[^\w-]/g, '').slice(0, 60);
+  var days = function(k){ return (q.get(k) || '').split(',').filter(function(d){ return /^20\d{6}$/.test(d); }).slice(0, 40); };
+  var bills = days('b'), dues = days('d');
+  if(!name || !bills.length){ document.getElementById('bad').hidden = false; return; }
+  var at = function(d){ return new Date(+d.slice(0,4), +d.slice(4,6) - 1, +d.slice(6)); };
+  var next = function(d){ var x = at(d); x.setDate(x.getDate() + 1); return x.getFullYear() + ('0' + (x.getMonth() + 1)).slice(-2) + ('0' + x.getDate()).slice(-2); };
+  var esc = function(x){ return x.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,' '); };
+  var stamp = new Date().toISOString().replace(/[-:]|\.\d+/g,''), out = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ghar Khata//Bills//EN','CALSCALE:GREGORIAN'];
+  var event = function(kind, d, title, alarms){
+    out.push('BEGIN:VEVENT','UID:' + kind + '-' + id + '-' + d + '@ghar-khata','DTSTAMP:' + stamp,'DTSTART;VALUE=DATE:' + d,'DTEND;VALUE=DATE:' + next(d),'SUMMARY:' + esc(title),'TRANSP:TRANSPARENT');
+    alarms.forEach(function(t){ out.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + esc(title),'TRIGGER:' + t,'END:VALARM'); });
+    out.push('END:VEVENT');
+    var li = document.createElement('li'); li.textContent = at(d).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) + ' — ' + (kind === 'bill' ? 'bill expected' : 'bill due'); document.getElementById('list').appendChild(li);
+  };
+  bills.forEach(function(d, i){
+    event('bill', d, name + ' bill expected', ['PT9H']);
+    if(dues[i]) event('due', dues[i], name + ' bill due', ['-P6DT15H','-P2DT15H','-PT15H','PT9H']);
+  });
+  out.push('END:VCALENDAR');
+  var text = out.join('\r\n') + '\r\n';
+  document.getElementById('title').textContent = name + ' bill dates';
+  document.getElementById('count').textContent = document.getElementById('list').children.length + (bills.length + dues.length === 1 ? ' date' : ' dates') + ' to add';
+  document.getElementById('ok').hidden = false;
+  document.getElementById('add').onclick = function(){
+    var url = URL.createObjectURL(new Blob([text], { type:'text/calendar' }));
+    if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)){ location.href = url; return; } // Safari shows its "Add All" sheet
+    var a = document.createElement('a'); a.href = url; a.download = 'ghar-khata-' + id + '-bills.ics'; document.body.appendChild(a); a.click(); a.remove();
+  };
+})();
+</script>
+</body>
+</html>
